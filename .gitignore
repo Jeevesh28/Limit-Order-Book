@@ -1,0 +1,5 @@
+build/
+*.snap
+*.snap.tmp
+trades.log
+__pycache__/
