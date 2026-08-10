@@ -219,3 +219,4 @@ void MatchingEngine::importState(const EngineState& s) {
     for (const Order& o : s.resting) book_.add(o);  // priority order in, priority order kept
     for (const Order& o : s.stops) storeStop(o);
 }
+// Final features
