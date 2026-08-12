@@ -2,6 +2,8 @@
 
 A C++17 matching engine that takes buy and sell orders over TCP, matches them by best price and then arrival time, and saves the order book to disk so it survives a crash.
 
+Across five runs of 1,000 orders from 50 concurrent TCP clients, median **submit-to-match latency was 12–32 µs**. This includes time in the matching queue. [See the load test and tail latencies](#tests-and-results).
+
 **Stack:** C++17 · POSIX sockets · standard threads · Python 3 (load test)
 
 **Platforms:** Linux and macOS
@@ -15,7 +17,7 @@ A C++17 matching engine that takes buy and sell orders over TCP, matches them by
 3. [Key engineering decisions](#key-engineering-decisions)
 4. [Order types](#order-types)
 5. [Tests and results](#tests-and-results)
-6. [Project structure](#project-structure)
+6. [Repository layout](#repository-layout)
 
 ---
 
@@ -59,11 +61,11 @@ CANCEL 1
 
 ## Key engineering decisions
 
-- **One thread owns the book.** Network and disk work never slow down or interfere with matching.
+- **One thread owns the book.** The matching thread processes queued commands in order.
 - **Fast cancels.** Every order ID points directly to its place in the book, so cancelling or modifying an order takes constant time.
 - **Prices stored as whole numbers** (101.25 becomes 10125) to avoid floating-point rounding errors.
 - **Safe snapshots.** Each snapshot is written to a temporary file and then swapped in, so a crash mid-save never corrupts the last good copy. A checksum catches damaged files.
-- **Honest timing.** Latency is measured around matching only. Writing trades to disk happens afterward.
+- **Latency measurements.** The engine tracks matching time separately from submit-to-match latency, which also includes time spent waiting in the queue.
 
 ---
 
@@ -90,13 +92,15 @@ CANCEL 1
 
 | | Median | 99th percentile |
 |---|---|---|
-| Time from receiving an order to matching it | 12 to 32 µs | 160 to 310 µs |
+| Submit-to-match latency | 12 to 32 µs | 160 to 310 µs |
+
+The timer starts in `Exchange::submit` just before the parsed command enters the queue and stops when the matching engine finishes processing it. TCP transport, command parsing and subsequent trade logging are outside this interval.
 
 **Crash recovery:** after force-killing the engine with `kill -9`, a restart restored every resting order and pending stop from the last snapshot.
 
 ---
 
-## Project structure
+## Repository layout
 
 ```
 include/        headers
